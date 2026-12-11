@@ -1,13 +1,6 @@
 # System / Recovery properties for Motorola Moto G31 (coful)
 ro.adb.secure=0
-ro.debuggable=1
-ro.secure=0
-ro.allow.mock.location=0
-ro.dalvik.vm.native.bridge=0
 ro.build.system_root_image=false
-
-# Dynamic partitions & virtual A/B
-ro.boot.dynamic_partitions=true
 
 # Crypto / Keymaster / Gatekeeper
 ro.crypto.volume.filenames_mode=aes-256-cts
