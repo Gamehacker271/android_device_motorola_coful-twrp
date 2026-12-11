@@ -17,9 +17,8 @@ The workflow in `.github/workflows/build_twrp.yml`:
 4. Verifies `boot.img <= 33554432` bytes and publishes `twrp-coful-boot.img` as a GitHub Release & workflow artifact.
 
 ## Flashing Instructions
-> **Note:** Booting TWRP on `coful` requires a kernel with `CONFIG_RD_LZMA=y` (bundled automatically in CI releases) and disabled AVB (`vbmeta` flashed with `--disable-verity --disable-verification`).
+> **Note:** `coful` uses recovery-as-boot and does not support `fastboot boot`. The CI release `twrp-coful-boot.img` includes the custom kernel (`CONFIG_RD_LZMA=y` + EROFS + BakaSU), `first_stage_ramdisk`, and TWRP 12.1 so both **Android system** and **TWRP recovery** boot from the `boot` partition (requires disabled AVB/`vbmeta`).
 
 ```bash
-# Test boot without permanently flashing (if supported by bootloader) or flash to active slot:
 fastboot flash boot twrp-coful-boot.img
 ```

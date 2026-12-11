@@ -5,7 +5,6 @@
 /vbmeta_system  emmc    /dev/block/by-name/vbmeta_system                                                    flags=display="VBMeta System";backup=1;flashimg=1;slotselect
 /vbmeta_vendor  emmc    /dev/block/by-name/vbmeta_vendor                                                    flags=display="VBMeta Vendor";backup=1;flashimg=1;slotselect
 /logo           emmc    /dev/block/by-name/logo                                                             flags=display="Logo";backup=1;flashimg=1;slotselect
-/persist        ext4    /dev/block/by-name/persist                                                          flags=display="Persist";backup=1
 /persist_image  emmc    /dev/block/by-name/persist                                                          flags=display="Persist Image";backup=1;flashimg=1
 /metadata       ext4    /dev/block/by-name/md_udc                                                           flags=display="Metadata"
 
