@@ -25,20 +25,14 @@ on post-fs
     mount ext4 /dev/block/by-name/tzapp${ro.boot.slot_suffix} /mnt/vendor/tzapp rw
 
 on boot
-    # Start MobiCore Trustonic TEE daemon and Keymaster/Gatekeeper/Boot HALs
+    # Start MobiCore Trustonic TEE daemon and Boot HAL (Keymaster/Gatekeeper wait for crypto.ready=1)
     start health-hal-2-1
     start mobicore
     start tee-1-1
-    start vendor.keymaster-4-1-trustonic
-    start vendor.gatekeeper-1-0
     start boot-hal-1-2
 
-on property:hwservicemanager.ready=true
-    start mobicore
-    start tee-1-1
-    start vendor.keymaster-4-1-trustonic
-    start vendor.gatekeeper-1-0
-    start boot-hal-1-2
+on property:twrp.super.symlinks_created=true
+    start prepdecrypt
 
 on property:crypto.ready=1
     start mobicore
@@ -64,7 +58,7 @@ on property:twrp.decrypt.done=true
     stop vendor.keymaster-4-1-trustonic
     stop vendor.gatekeeper-1-0
 
-service mobicore /vendor/bin/mcDriverDaemon --P1 /mnt/vendor/persist/mcRegistry \
+service mobicore /vendor/bin/mcDriverDaemon --sfs-reformat --P1 /mnt/vendor/persist/mcRegistry \
     -r /vendor/app/mcRegistry/020b0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/020f0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/05120000000000000000000000000000.drbin \
@@ -100,5 +94,12 @@ service boot-hal-1-2 /vendor/bin/hw/android.hardware.boot@1.2-service
     interface android.hardware.boot@1.2::IBootControl default
     user root
     group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service prepdecrypt /system/bin/sh /system/bin/prepdecrypt.sh
+    user root
+    group root
+    oneshot
     disabled
     seclabel u:r:recovery:s0

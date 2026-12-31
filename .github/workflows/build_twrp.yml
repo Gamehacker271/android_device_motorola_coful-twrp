@@ -138,8 +138,184 @@ jobs:
           chmod +x \
             twrp_ws/device/motorola/coful/recovery/root/first_stage_ramdisk/system/bin/snapuserd \
             twrp_ws/device/motorola/coful/recovery/root/system/bin/mtk_plpath_utils \
+            twrp_ws/device/motorola/coful/recovery/root/system/bin/prepdecrypt.sh \
             twrp_ws/device/motorola/coful/recovery/root/vendor/bin/mcDriverDaemon \
             twrp_ws/device/motorola/coful/recovery/root/vendor/bin/hw/*
+
+      - name: Patch system/vold for spblob v4 and GateKeeper/Keystore2 logging
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path: Path, old: str, new: str) -> None:
+              text = path.read_text()
+              assert old in text, f"Anchor not found in {path}:\n{old}"
+              path.write_text(text.replace(old, new, 1))
+
+          hp_h = Path("twrp_ws/system/vold/HashPassword.h")
+          replace_once(
+              hp_h,
+              "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size);\n",
+              "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size);\n"
+              "std::string PersonalizedHashSP800Sha512(const char* label, const char* context, const char* key, const size_t key_size);\n",
+          )
+
+          hp_cpp = Path("twrp_ws/system/vold/HashPassword.cpp")
+          old_sp800 = (
+              "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size) {\n"
+              "\tHMAC_CTX ctx;\n"
+              "\tHMAC_CTX_init(&ctx);\n"
+              "\tHMAC_Init_ex(&ctx, key, key_size, EVP_sha256(), NULL);\n"
+              "\tunsigned int counter = 1;\n"
+              "\tendianswap(&counter);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&counter, 4);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)label, strlen(label));\n"
+              "\tconst unsigned char divider = 0;\n"
+              "\tHMAC_Update(&ctx, &divider, 1);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)context, strlen(context));\n"
+              "\tunsigned int contextDisambiguation = strlen(context) * 8;\n"
+              "\tendianswap(&contextDisambiguation);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&contextDisambiguation, 4);\n"
+              "\tunsigned int finalValue = 256;\n"
+              "\tendianswap(&finalValue);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&finalValue, 4);\n"
+              "\n"
+              "\tunsigned char output[SHA256_DIGEST_LENGTH];\n"
+              "\tunsigned int out_size = 0;\n"
+              "\tHMAC_Final(&ctx, output, &out_size);\n"
+              "\n"
+              "\tint index = 0;\n"
+              "\tchar hex_hash[SHA256_HEX_SIZE + 1];\n"
+              "\tfor(index = 0; index < SHA256_DIGEST_LENGTH; index++)\n"
+              "\t\tsprintf(hex_hash + (index * 2), \"%02x\", output[index]);\n"
+              "\thex_hash[SHA256_HEX_SIZE] = 0;\n"
+              "\tstd::string ret = hex_hash;\n"
+              "\treturn ret;\n"
+              "}\n"
+          )
+          new_sp800 = (
+              "static std::string PersonalizedHashSP800Internal(const char* label, const char* context,\n"
+              "\t\tconst char* key, const size_t key_size, const EVP_MD* md) {\n"
+              "\tHMAC_CTX ctx;\n"
+              "\tHMAC_CTX_init(&ctx);\n"
+              "\tHMAC_Init_ex(&ctx, key, key_size, md, NULL);\n"
+              "\tunsigned int counter = 1;\n"
+              "\tendianswap(&counter);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&counter, 4);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)label, strlen(label));\n"
+              "\tconst unsigned char divider = 0;\n"
+              "\tHMAC_Update(&ctx, &divider, 1);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)context, strlen(context));\n"
+              "\tunsigned int contextDisambiguation = strlen(context) * 8;\n"
+              "\tendianswap(&contextDisambiguation);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&contextDisambiguation, 4);\n"
+              "\tunsigned int finalValue = 256;\n"
+              "\tendianswap(&finalValue);\n"
+              "\tHMAC_Update(&ctx, (const unsigned char*)&finalValue, 4);\n"
+              "\n"
+              "\tunsigned char output[SHA512_DIGEST_LENGTH];\n"
+              "\tunsigned int out_size = 0;\n"
+              "\tHMAC_Final(&ctx, output, &out_size);\n"
+              "\tHMAC_CTX_cleanup(&ctx);\n"
+              "\n"
+              "\tint index = 0;\n"
+              "\tchar hex_hash[SHA256_HEX_SIZE + 1];\n"
+              "\tfor (index = 0; index < SHA256_DIGEST_LENGTH; index++)\n"
+              "\t\tsprintf(hex_hash + (index * 2), \"%02x\", output[index]);\n"
+              "\thex_hash[SHA256_HEX_SIZE] = 0;\n"
+              "\tstd::string ret = hex_hash;\n"
+              "\treturn ret;\n"
+              "}\n"
+              "\n"
+              "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size) {\n"
+              "\treturn PersonalizedHashSP800Internal(label, context, key, key_size, EVP_sha256());\n"
+              "}\n"
+              "\n"
+              "std::string PersonalizedHashSP800Sha512(const char* label, const char* context, const char* key, const size_t key_size) {\n"
+              "\treturn PersonalizedHashSP800Internal(label, context, key, key_size, EVP_sha512());\n"
+              "}\n"
+          )
+          replace_once(hp_cpp, old_sp800, new_sp800)
+
+          dec_cpp = Path("twrp_ws/system/vold/Decrypt.cpp")
+          replace_once(
+              dec_cpp,
+              "#define SYNTHETIC_PASSWORD_VERSION_V3 3\n",
+              "#define SYNTHETIC_PASSWORD_VERSION_V3 3\n#define SYNTHETIC_PASSWORD_VERSION_V4 4\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\tif (*byteptr != SYNTHETIC_PASSWORD_VERSION_V2 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V1\n"
+              "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3) {\n",
+              "\t\tif (*byteptr != SYNTHETIC_PASSWORD_VERSION_V2 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V1\n"
+              "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3\n"
+              "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V4) {\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V2\n"
+              "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {\n"
+              "\t\t\tprintf(\"spblob v2 / v3\\n\");\n",
+              "\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V2\n"
+              "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3\n"
+              "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {\n"
+              "\t\t\tprintf(\"spblob v%u\\n\", *synthetic_password_version);\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\t\tif (!begin_rc.isOk()) {\n"
+              "\t\t\t\tprintf(\"Begin Operation failed\\n\");\n",
+              "\t\t\tif (!begin_rc.isOk()) {\n"
+              "\t\t\t\tprintf(\"Begin Operation failed: %s\\n\", begin_rc.getDescription().c_str());\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {\n"
+              "\t\t\t\t// V3 uses SP800 instead of SHA512\n"
+              "\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);\n"
+              "\t\t\t} else {\n"
+              "\t\t\t\tdisk_decryption_secret_key = PersonalizedHash(PERSONALIZATION_FBE_KEY, (const char*)secret_key, secret_key_real_size);\n"
+              "\t\t\t}\n",
+              "\t\t\tswitch (*synthetic_password_version) {\n"
+              "\t\t\t\tcase SYNTHETIC_PASSWORD_VERSION_V4:\n"
+              "\t\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800Sha512(\n"
+              "\t\t\t\t\t\t\tPERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT,\n"
+              "\t\t\t\t\t\t\t(const char*)secret_key, secret_key_real_size);\n"
+              "\t\t\t\t\tbreak;\n"
+              "\t\t\t\tcase SYNTHETIC_PASSWORD_VERSION_V3:\n"
+              "\t\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800(\n"
+              "\t\t\t\t\t\t\tPERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT,\n"
+              "\t\t\t\t\t\t\t(const char*)secret_key, secret_key_real_size);\n"
+              "\t\t\t\t\tbreak;\n"
+              "\t\t\t\tdefault:\n"
+              "\t\t\t\t\tdisk_decryption_secret_key = PersonalizedHash(\n"
+              "\t\t\t\t\t\t\tPERSONALIZATION_FBE_KEY, (const char*)secret_key, secret_key_real_size);\n"
+              "\t\t\t\t\tbreak;\n"
+              "\t\t\t}\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\t\t\t\t\t\t\t\t(const android::hardware::gatekeeper::V1_0::GatekeeperResponse &rsp) {\n"
+              "\t\t\t\t\t\t\t\t\t\t// ret = static_cast<int>(rsp.code); // propagate errors\n"
+              "\t\t\t\t\t\t\t\t\t\tif (rsp.code >= android::hardware::gatekeeper::V1_0::GatekeeperStatusCode::STATUS_OK) {\n",
+              "\t\t\t\t\t\t\t\t\t(const android::hardware::gatekeeper::V1_0::GatekeeperResponse &rsp) {\n"
+              "\t\t\t\t\t\t\t\t\t\tprintf(\"GateKeeper verify rsp: code=%d data_len=%zu timeout=%u\\n\",\n"
+              "\t\t\t\t\t\t\t\t\t\t\tstatic_cast<int>(rsp.code), rsp.data.size(), rsp.timeout);\n"
+              "\t\t\t\t\t\t\t\t\t\t// ret = static_cast<int>(rsp.code); // propagate errors\n"
+              "\t\t\t\t\t\t\t\t\t\tif (rsp.code >= android::hardware::gatekeeper::V1_0::GatekeeperStatusCode::STATUS_OK) {\n",
+          )
+          replace_once(
+              dec_cpp,
+              "\t\t\t\t\t\t\t\t\t\t\tauto binder_result = service->addAuthToken(authToken);\n",
+              "\t\t\t\t\t\t\t\t\t\t\tauto binder_result = service->addAuthToken(authToken);\n"
+              "\t\t\t\t\t\t\t\t\t\t\tprintf(\"addAuthToken result: ok=%d desc=%s uid=0x%llx authType=%d\\n\",\n"
+              "\t\t\t\t\t\t\t\t\t\t\t\tbinder_result.isOk() ? 1 : 0,\n"
+              "\t\t\t\t\t\t\t\t\t\t\t\tbinder_result.getDescription().c_str(),\n"
+              "\t\t\t\t\t\t\t\t\t\t\t\tstatic_cast<unsigned long long>(authToken.userId),\n"
+              "\t\t\t\t\t\t\t\t\t\t\t\tstatic_cast<int>(authToken.authenticatorType));\n",
+          )
+          print("Successfully patched system/vold (spblob v4 + GateKeeper/Keystore2 logging)")
+          PY
 
       - name: Build TWRP bootimage
         run: |
