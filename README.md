@@ -11,7 +11,7 @@ Device tree for building **TWRP 12.1** (`twrp_coful-eng`) for the **Motorola Mot
 
 ## Automated Builds (GitHub Actions)
 The workflow in `.github/workflows/build_twrp.yml`:
-1. Downloads the latest `Image.gz` asset from [`Gamehacker271/android_kernel_motorola_coful`](https://github.com/Gamehacker271/android_kernel_motorola_coful/releases).
+1. Downloads the latest AOSP `Image.gz` asset (currently targeting **`build-16`**) from [`Gamehacker271/android_kernel_motorola_coful`](https://github.com/Gamehacker271/android_kernel_motorola_coful/releases).
 2. Syncs `minimal-manifest-twrp/platform_manifest_twrp_aosp` (`twrp-12.1`).
 3. Builds `twrp_coful-eng` (`mka bootimage`).
 4. Verifies `boot.img <= 33554432` bytes and publishes `twrp-coful-boot.img` as a GitHub Release & workflow artifact.

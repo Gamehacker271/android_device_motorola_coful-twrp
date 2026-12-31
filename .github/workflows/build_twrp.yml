@@ -11,7 +11,7 @@ on:
       kernel_tag:
         description: 'Kernel release tag from android_kernel_motorola_coful (leave empty for latest)'
         required: false
-        default: ''
+        default: 'build-16'
 
 permissions:
   contents: write
@@ -110,6 +110,10 @@ jobs:
           out_path = "dt_coful/prebuilt/Image.gz"
           print(f"Downloading Image.gz from release {rel['tag_name']} ({asset['size']} bytes)...")
           urllib.request.urlretrieve(asset["browser_download_url"], out_path)
+          env_file = os.environ.get("GITHUB_ENV")
+          if env_file:
+              with open(env_file, "a") as f:
+                  f.write(f"FETCHED_KERNEL_TAG={rel['tag_name']}\n")
           PY
           ls -lh dt_coful/prebuilt/Image.gz dt_coful/prebuilt/dtb.img
           gzip -t dt_coful/prebuilt/Image.gz
@@ -216,7 +220,7 @@ jobs:
             Official **TWRP 12.1** (`3.7.1_12-0`) release for **Motorola Moto G31** (`coful` / `cofud`, `mt6768`).
 
             ### Highlights
-            - Bundled with custom kernel (`Image.gz` with **EROFS**, **`CONFIG_RD_LZMA=y`**, and **BakaSU**) + `first_stage_ramdisk` (dual `ext4` + `erofs`) so both **Android system** and **TWRP recovery** boot from `boot` (`<= 32 MiB`)
+            - Bundled with AOSP custom kernel (`${{ env.FETCHED_KERNEL_TAG }}`, `Image.gz` with **EROFS**, **`CONFIG_RD_LZMA=y`**, and **BakaSU**) + `first_stage_ramdisk` (dual `ext4` + `erofs`) so both **Android system** and **TWRP recovery** boot from `boot` (`<= 32 MiB`)
             - Hardware **FBEv2 + Metadata decryption** (`/data` + `/metadata`) via Trustonic TEE & Keymaster 4.1
             - Working touchscreen (`fts_ts` / Goodix), **ADB**, and **MTP** (`ffs.mtp`)
 
