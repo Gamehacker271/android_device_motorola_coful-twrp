@@ -22,7 +22,8 @@ on post-fs
     mount ext4 /dev/block/by-name/persist /mnt/vendor/persist rw
     mkdir /mnt/vendor/persist/mcRegistry 0775 system system
     mkdir /mnt/vendor/tzapp 0770 system system
-    mount ext4 /dev/block/by-name/tzapp${ro.boot.slot_suffix} /mnt/vendor/tzapp rw
+    # Stock fstab always uses tzapp_a (tzapp_b is unformatted/zeroed even on slot _b)
+    mount ext4 /dev/block/by-name/tzapp_a /mnt/vendor/tzapp rw
 
 on boot
     # Start MobiCore Trustonic TEE daemon and Boot HAL (Keymaster/Gatekeeper wait for crypto.ready=1)
@@ -59,6 +60,7 @@ on property:twrp.decrypt.done=true
     stop vendor.gatekeeper-1-0
 
 service mobicore /vendor/bin/mcDriverDaemon --sfs-reformat --P1 /mnt/vendor/persist/mcRegistry \
+    -p /mnt/vendor/tzapp -p /vendor/app/mcRegistry \
     -r /vendor/app/mcRegistry/020b0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/020f0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/05120000000000000000000000000000.drbin \
