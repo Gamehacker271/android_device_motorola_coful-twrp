@@ -11,7 +11,7 @@ on:
       kernel_tag:
         description: 'Kernel release tag from android_kernel_motorola_coful (leave empty for latest)'
         required: false
-        default: 'build-16'
+        default: 'build-19'
 
 permissions:
   contents: write
