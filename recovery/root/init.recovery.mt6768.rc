@@ -26,14 +26,16 @@ on post-fs
     mount ext4 /dev/block/by-name/tzapp_a /mnt/vendor/tzapp rw
 
 on boot
-    # Start MobiCore Trustonic TEE daemon and Boot HAL (Keymaster/Gatekeeper wait for crypto.ready=1)
+    # Start Health and Boot HAL (MobiCore/TEE wait for ro.build.tags; Keymaster/Gatekeeper wait for crypto.ready=1)
     start health-hal-2-1
-    start mobicore
-    start tee-1-1
     start boot-hal-1-2
 
 on property:twrp.super.symlinks_created=true
     start prepdecrypt
+
+on property:twrp.mobicore.ready=1
+    start mobicore
+    start tee-1-1
 
 on property:crypto.ready=1
     start mobicore
@@ -60,7 +62,6 @@ on property:twrp.decrypt.done=true
     stop vendor.gatekeeper-1-0
 
 service mobicore /vendor/bin/mcDriverDaemon --sfs-reformat --P1 /mnt/vendor/persist/mcRegistry \
-    -p /mnt/vendor/tzapp -p /vendor/app/mcRegistry \
     -r /vendor/app/mcRegistry/020b0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/020f0000000000000000000000000000.drbin \
     -r /vendor/app/mcRegistry/05120000000000000000000000000000.drbin \

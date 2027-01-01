@@ -36,16 +36,22 @@ if [ -e "$sys_blk" ]; then
         osver=$(grep -m1 '^ro\.build\.version\.release=' "$sys_prop" | cut -d= -f2 | tr -d '\r')
         sdkver=$(grep -m1 '^ro\.build\.version\.sdk=' "$sys_prop" | cut -d= -f2 | tr -d '\r')
         patchlevel=$(grep -m1 '^ro\.build\.version\.security_patch=' "$sys_prop" | cut -d= -f2 | tr -d '\r')
+        buildtags=$(grep -m1 '^ro\.build\.tags=' "$sys_prop" | cut -d= -f2 | tr -d '\r')
+        [ -z "$buildtags" ] && buildtags=$(grep -m1 '^ro\.system\.build\.tags=' "$sys_prop" | cut -d= -f2 | tr -d '\r')
         [ -n "$osver" ] && /system/bin/resetprop ro.build.version.release "$osver"
         [ -n "$osver" ] && /system/bin/resetprop ro.build.version.release_or_codename "$osver"
         [ -n "$osver" ] && /system/bin/resetprop ro.bootimage.build.version.release "$osver"
         [ -n "$osver" ] && /system/bin/resetprop ro.system.build.version.release "$osver"
         [ -n "$sdkver" ] && /system/bin/resetprop ro.build.version.sdk "$sdkver"
         [ -n "$patchlevel" ] && /system/bin/resetprop ro.build.version.security_patch "$patchlevel"
-        log_msg "Applied system props: release=${osver} sdk=${sdkver} patch=${patchlevel}"
+        [ -n "$buildtags" ] && /system/bin/resetprop ro.build.tags "$buildtags"
+        log_msg "Applied system props: release=${osver} sdk=${sdkver} patch=${patchlevel} tags=${buildtags}"
     fi
     umount /tmp/prep_sys 2>/dev/null
 fi
+
+# Start MobiCore only after ro.build.tags matches the installed ROM (release-keys vs test-keys)
+setprop twrp.mobicore.ready 1
 
 if [ -e "$vnd_blk" ]; then
     mount -t erofs -o ro "$vnd_blk" /tmp/prep_vnd 2>/dev/null || mount -t ext4 -o ro "$vnd_blk" /tmp/prep_vnd 2>/dev/null
@@ -58,6 +64,7 @@ if [ -e "$vnd_blk" ]; then
 fi
 
 rmdir /tmp/prep_sys /tmp/prep_vnd 2>/dev/null
+sleep 0.5
 setprop crypto.ready 1
 log_msg "Set crypto.ready=1"
 exit 0
